@@ -82,7 +82,7 @@
 const SUPABASE_URL = "https://jfzejmauuhldwnqtqfap.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_8RsLkTAXgxfWxIrjG5wLKg_UnxblxjN";
 let db = null;
-try { db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { console.error(e); }
+try { db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }); } catch (e) { console.error(e); }
 
 const $ = id => document.getElementById(id);
 const mic = $("mic"), out = $("out"), status = $("status");
@@ -181,14 +181,18 @@ async function refreshCount() {
   const { count, error } = await db.from("notes").select("*", { count: "exact", head: true });
   if (!error && count) $("count").textContent = count + " notes saved so far";
 }
+let saving = false, lastSaved = "";
 $("save").onclick = async () => {
   const text = out.value.trim();
   if (!text) { status.textContent = "Say or type something first."; return; }
   if (!db) { status.textContent = "Saving is offline right now."; return; }
-  status.textContent = "Saving…";
+  if (saving) return;                                   // ignore double taps
+  if (text === lastSaved) { status.textContent = "Already saved ✓"; return; }
+  saving = true; $("save").disabled = true; status.textContent = "Saving…";
   const { error } = await db.from("notes").insert({ text: text.slice(0, 2000) });
+  saving = false; $("save").disabled = false;
   if (error) { status.textContent = "Couldn't save. Try again."; console.error(error); return; }
-  status.textContent = "Saved ✓"; out.value = ""; refreshCount();
+  lastSaved = text; status.textContent = "Saved ✓"; out.value = ""; refreshCount();
 };
 refreshCount();
 </script>
