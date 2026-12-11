@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Talk to Type</title>
+<title>FlowSpeak: talk faster than you type</title>
 <style>
   body{font-family:system-ui,-apple-system,sans-serif;max-width:640px;margin:0 auto;padding:32px 20px;background:#0f1115;color:#f2f2f2}
   h1{font-size:2.4rem;margin:0 0 8px}
@@ -13,17 +13,32 @@
   textarea{width:100%;min-height:160px;margin-top:18px;padding:14px;font-size:1.15rem;border-radius:12px;border:1px solid #2c313b;background:#171a21;color:#f2f2f2;box-sizing:border-box}
   #save{margin-top:12px;padding:14px 22px;font-size:1.05rem;border-radius:10px;border:1px solid #3ecf8e;background:transparent;color:#3ecf8e;cursor:pointer}
   #status{margin-top:14px;color:#a9adb7;min-height:1.4em}
-  #count{margin-top:28px;font-size:1.1rem}
+  #count{margin-top:18px;font-size:1.1rem}
+  #stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
+  #stats div{background:#171a21;border-radius:12px;padding:14px;text-align:center}
+  #stats b{display:block;font-size:2rem;color:#3ecf8e}#stats span{font-size:.85rem;color:#a9adb7}
+  h2{margin-top:40px}.ben{padding-left:20px;line-height:1.5}.ben li{margin-bottom:10px}
+  .note{color:#a9adb7;font-size:.9rem;margin-top:28px}a{color:#3ecf8e}
 </style>
 </head>
 <body>
-<h1>Talk to Type</h1>
-<p class="sub">Tap the button and speak. Your words show up as text.</p>
+<h1>FlowSpeak</h1>
+<p class="sub">Tap and talk. Watch your speed, and watch the "um"s disappear.</p>
 <button id="mic">🎤 Tap to talk</button>
 <textarea id="out" placeholder="Your words appear here. You can also type."></textarea>
 <button id="save">Save note</button>
 <div id="status"></div>
+<div id="stats"><div><b id="wpm">0</b><span>words/min speaking</span></div><div><b id="x">–</b><span>faster than typing (40 wpm)</span></div><div><b id="ums">0</b><span>"um"s removed</span></div></div>
 <div id="count"></div>
+<h2>Why people switch</h2>
+<ul class="ben">
+<li><b>Your own Mac Studio, from anywhere.</b> Send dictation to your home GPU over Tailscale. Laptop-speed typing, desktop-speed transcription.</li>
+<li><b>Private by default.</b> The desktop app runs Whisper on your own hardware. No audio leaves your machines.</li>
+<li><b>Hold Ctrl in any app.</b> Slack, Cursor, Terminal, Mail. Text lands where your cursor is.</li>
+<li><b>Clean text.</b> "Um", "uh" and stutters are stripped before the text is pasted.</li>
+<li><b>Your clipboard survives.</b> Whatever you copied is put back after dictation.</li>
+</ul>
+<p class="note">This page is a browser demo using your browser's speech engine. Get the desktop app at <a href="https://smolkapps.com/flowspeak/">smolkapps.com/flowspeak</a>.</p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL = "PASTE_SUPABASE_URL";
@@ -32,7 +47,11 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const mic = document.getElementById("mic"), out = document.getElementById("out"),
       status = document.getElementById("status"), countEl = document.getElementById("count");
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, listening = false, base = "";
+let rec = null, listening = false, base = "", t0 = 0, spoken = 0;
+const FILLER = /\b(um+|uh+|erm|uhm)\b[,.]?\s*/gi;
+function clean(t){ let n=0; t=t.replace(FILLER,()=>{n++;return ""}).replace(/\b(\w+)( \1\b)+/gi,"$1"); return [t.replace(/\s+/g," ").trim(), n]; }
+function stats(raw){ const words=raw.trim().split(/\s+/).filter(Boolean).length, mins=(Date.now()-t0)/60000;
+  if(mins>0.05&&words){ const w=Math.round(words/mins); document.getElementById("wpm").textContent=w; document.getElementById("x").textContent=(w/40).toFixed(1)+"×"; } }
 if (!SR) { mic.disabled = true; mic.textContent = "Voice not supported here, type below"; }
 else {
   rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = "en-US";
@@ -42,13 +61,15 @@ else {
       const t = e.results[i][0].transcript;
       if (e.results[i].isFinal) finalText += t; else interim += t;
     }
-    out.value = (base + " " + finalText + interim).trim();
+    const raw = finalText + interim; const [c, n] = clean(raw);
+    document.getElementById("ums").textContent = n; stats(raw);
+    out.value = (base + " " + c).trim();
   };
   rec.onend = () => { listening = false; mic.classList.remove("on"); mic.textContent = "🎤 Tap to talk"; };
   rec.onerror = e => { status.textContent = "Mic error: " + e.error; };
   mic.onclick = () => {
     if (listening) { rec.stop(); return; }
-    base = out.value; rec.start(); listening = true;
+    base = out.value; t0 = Date.now(); rec.start(); listening = true;
     mic.classList.add("on"); mic.textContent = "● Listening… tap to stop";
   };
 }
