@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Talk to Type</title>
+<style>
+  body{font-family:system-ui,-apple-system,sans-serif;max-width:640px;margin:0 auto;padding:32px 20px;background:#0f1115;color:#f2f2f2}
+  h1{font-size:2.4rem;margin:0 0 8px}
+  p.sub{color:#a9adb7;margin:0 0 28px;font-size:1.1rem}
+  #mic{width:100%;padding:22px;font-size:1.4rem;border:0;border-radius:14px;background:#3ecf8e;color:#08120d;font-weight:700;cursor:pointer}
+  #mic.on{background:#ff5a5f;color:#fff}
+  textarea{width:100%;min-height:160px;margin-top:18px;padding:14px;font-size:1.15rem;border-radius:12px;border:1px solid #2c313b;background:#171a21;color:#f2f2f2;box-sizing:border-box}
+  #save{margin-top:12px;padding:14px 22px;font-size:1.05rem;border-radius:10px;border:1px solid #3ecf8e;background:transparent;color:#3ecf8e;cursor:pointer}
+  #status{margin-top:14px;color:#a9adb7;min-height:1.4em}
+  #count{margin-top:28px;font-size:1.1rem}
+</style>
+</head>
+<body>
+<h1>Talk to Type</h1>
+<p class="sub">Tap the button and speak. Your words show up as text.</p>
+<button id="mic">🎤 Tap to talk</button>
+<textarea id="out" placeholder="Your words appear here. You can also type."></textarea>
+<button id="save">Save note</button>
+<div id="status"></div>
+<div id="count"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "PASTE_SUPABASE_URL";
+const SUPABASE_ANON_KEY = "PASTE_ANON_KEY";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const mic = document.getElementById("mic"), out = document.getElementById("out"),
+      status = document.getElementById("status"), countEl = document.getElementById("count");
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, base = "";
+if (!SR) { mic.disabled = true; mic.textContent = "Voice not supported here, type below"; }
+else {
+  rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = "en-US";
+  rec.onresult = e => {
+    let finalText = "", interim = "";
+    for (let i = 0; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t; else interim += t;
+    }
+    out.value = (base + " " + finalText + interim).trim();
+  };
+  rec.onend = () => { listening = false; mic.classList.remove("on"); mic.textContent = "🎤 Tap to talk"; };
+  rec.onerror = e => { status.textContent = "Mic error: " + e.error; };
+  mic.onclick = () => {
+    if (listening) { rec.stop(); return; }
+    base = out.value; rec.start(); listening = true;
+    mic.classList.add("on"); mic.textContent = "● Listening… tap to stop";
+  };
+}
+async function refreshCount() {
+  const { count, error } = await db.from("notes").select("*", { count: "exact", head: true });
+  if (!error) countEl.textContent = count + " notes saved tonight";
+}
+document.getElementById("save").onclick = async () => {
+  const text = out.value.trim();
+  if (!text) { status.textContent = "Say or type something first."; return; }
+  status.textContent = "Saving…";
+  const { error } = await db.from("notes").insert({ text: text.slice(0, 2000) });
+  if (error) { status.textContent = "Couldn't save. Try again."; console.error(error); return; }
+  status.textContent = "Saved ✓"; out.value = ""; refreshCount();
+};
+refreshCount();
+</script>
+</body>
+</html>
