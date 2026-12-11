@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FlowSpeak: talk faster than you type</title>
+<title>Talk to Type: talk faster than you type</title>
 <style>
   body{font-family:system-ui,-apple-system,sans-serif;max-width:640px;margin:0 auto;padding:32px 20px;background:#0f1115;color:#f2f2f2}
   h1{font-size:2.4rem;margin:0 0 8px}
@@ -22,7 +22,7 @@
 </style>
 </head>
 <body>
-<h1>FlowSpeak</h1>
+<h1>Talk to Type</h1>
 <p class="sub">Tap and talk. Watch your speed, and watch the "um"s disappear.</p>
 <button id="mic">🎤 Tap to talk</button>
 <textarea id="out" placeholder="Your words appear here. You can also type."></textarea>
@@ -30,20 +30,20 @@
 <div id="status"></div>
 <div id="stats"><div><b id="wpm">0</b><span>words/min speaking</span></div><div><b id="x">–</b><span>faster than typing (40 wpm)</span></div><div><b id="ums">0</b><span>"um"s removed</span></div></div>
 <div id="count"></div>
-<h2>Why people switch</h2>
+<h2>Why talk instead of type</h2>
 <ul class="ben">
-<li><b>Your own Mac Studio, from anywhere.</b> Send dictation to your home GPU over Tailscale. Laptop-speed typing, desktop-speed transcription.</li>
-<li><b>Private by default.</b> The desktop app runs Whisper on your own hardware. No audio leaves your machines.</li>
-<li><b>Hold Ctrl in any app.</b> Slack, Cursor, Terminal, Mail. Text lands where your cursor is.</li>
-<li><b>Clean text.</b> "Um", "uh" and stutters are stripped before the text is pasted.</li>
-<li><b>Your clipboard survives.</b> Whatever you copied is put back after dictation.</li>
+<li><b>See your real speed.</b> Most people speak 3 to 4 times faster than they type. The meter shows yours.</li>
+<li><b>Clean text.</b> "Um", "uh" and repeated words are removed as you talk.</li>
+<li><b>Works on your phone.</b> Nothing to install. Open the link and tap the button.</li>
+<li><b>Keep your notes.</b> Save a note and it's stored in the database.</li>
 </ul>
-<p class="note">This page is a browser demo using your browser's speech engine. Get the desktop app at <a href="https://smolkapps.com/flowspeak/">smolkapps.com/flowspeak</a>.</p>
+<p class="note">Speech is recognized by your browser's built-in speech engine.</p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL = "PASTE_SUPABASE_URL";
 const SUPABASE_ANON_KEY = "PASTE_ANON_KEY";
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let db = null;
+try { db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { console.error(e); }
 const mic = document.getElementById("mic"), out = document.getElementById("out"),
       status = document.getElementById("status"), countEl = document.getElementById("count");
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -74,12 +74,14 @@ else {
   };
 }
 async function refreshCount() {
+  if (!db) return;
   const { count, error } = await db.from("notes").select("*", { count: "exact", head: true });
   if (!error) countEl.textContent = count + " notes saved tonight";
 }
 document.getElementById("save").onclick = async () => {
   const text = out.value.trim();
   if (!text) { status.textContent = "Say or type something first."; return; }
+  if (!db) { status.textContent = "Saving is offline right now."; return; }
   status.textContent = "Saving…";
   const { error } = await db.from("notes").insert({ text: text.slice(0, 2000) });
   if (error) { status.textContent = "Couldn't save. Try again."; console.error(error); return; }
