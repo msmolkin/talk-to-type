@@ -3,82 +3,167 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Talk to Type: talk faster than you type</title>
+<title>How fast do you talk? | Talk to Type</title>
+<meta name="description" content="Tap, talk for 10 seconds and see your words per minute. Most people talk 3 to 4 times faster than they type.">
+<meta property="og:title" content="How fast do you talk?">
+<meta property="og:description" content="Tap, talk for 10 seconds and see your words per minute. Can you beat 150?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://msmolkin.github.io/talk-to-type/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0f1115">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%A4%3C/text%3E%3C/svg%3E">
 <style>
-  body{font-family:system-ui,-apple-system,sans-serif;max-width:640px;margin:0 auto;padding:32px 20px;background:#0f1115;color:#f2f2f2}
-  h1{font-size:2.4rem;margin:0 0 8px}
-  p.sub{color:#a9adb7;margin:0 0 28px;font-size:1.1rem}
-  #mic{width:100%;padding:22px;font-size:1.4rem;border:0;border-radius:14px;background:#3ecf8e;color:#08120d;font-weight:700;cursor:pointer}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,sans-serif;max-width:640px;margin:0 auto;padding:40px 20px 60px;background:#0f1115;color:#f2f2f2}
+  .eyebrow{color:#3ecf8e;font-weight:700;letter-spacing:.04em;font-size:.85rem;text-transform:uppercase;margin:0 0 10px}
+  h1{font-size:2.8rem;line-height:1.05;margin:0 0 12px}
+  p.sub{color:#a9adb7;margin:0 0 28px;font-size:1.15rem;line-height:1.45}
+  #mic{width:100%;padding:24px;font-size:1.45rem;border:0;border-radius:16px;background:#3ecf8e;color:#08120d;font-weight:800;cursor:pointer}
   #mic.on{background:#ff5a5f;color:#fff}
-  textarea{width:100%;min-height:160px;margin-top:18px;padding:14px;font-size:1.15rem;border-radius:12px;border:1px solid #2c313b;background:#171a21;color:#f2f2f2;box-sizing:border-box}
-  #save{margin-top:12px;padding:14px 22px;font-size:1.05rem;border-radius:10px;border:1px solid #3ecf8e;background:transparent;color:#3ecf8e;cursor:pointer}
-  #status{margin-top:14px;color:#a9adb7;min-height:1.4em}
-  #count{margin-top:18px;font-size:1.1rem}
-  #stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
-  #stats div{background:#171a21;border-radius:12px;padding:14px;text-align:center}
-  #stats b{display:block;font-size:2rem;color:#3ecf8e}#stats span{font-size:.85rem;color:#a9adb7}
-  h2{margin-top:40px}.ben{padding-left:20px;line-height:1.5}.ben li{margin-bottom:10px}
-  .note{color:#a9adb7;font-size:.9rem;margin-top:28px}a{color:#3ecf8e}
+  #mic:disabled{background:#2c313b;color:#a9adb7;cursor:default;font-size:1.05rem}
+  #stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+  #stats div{background:#171a21;border-radius:12px;padding:14px 8px;text-align:center}
+  #stats b{display:block;font-size:2rem;color:#3ecf8e;font-variant-numeric:tabular-nums}
+  #stats span{font-size:.82rem;color:#a9adb7}
+  textarea{width:100%;min-height:130px;margin-top:16px;padding:14px;font-size:1.1rem;border-radius:12px;border:1px solid #2c313b;background:#171a21;color:#f2f2f2;font-family:inherit}
+  #result{display:none;margin-top:18px;padding:22px;border-radius:16px;background:linear-gradient(135deg,#123528,#171a21);border:1px solid #3ecf8e}
+  #result .big{font-size:1.6rem;font-weight:800;margin:0 0 6px}
+  #result p{margin:0 0 16px;color:#cfd3da}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .btn{padding:13px 18px;font-size:1rem;border-radius:10px;border:1px solid #3ecf8e;background:transparent;color:#3ecf8e;cursor:pointer;font-weight:600}
+  .btn.primary{background:#3ecf8e;color:#08120d}
+  #status{margin-top:12px;color:#a9adb7;min-height:1.4em}
+  #count{color:#a9adb7;margin-top:6px}
+  h2{margin-top:44px;font-size:1.3rem}
+  .ben{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+  .ben li{background:#171a21;border-radius:12px;padding:14px 16px;line-height:1.45;color:#cfd3da}
+  .ben b{color:#f2f2f2}
+  .note{color:#7d828c;font-size:.85rem;margin-top:28px}
+  @media (max-width:420px){h1{font-size:2.2rem}#stats b{font-size:1.6rem}}
 </style>
 </head>
 <body>
-<h1>Talk to Type</h1>
-<p class="sub">Tap and talk. Watch your speed, and watch the "um"s disappear.</p>
-<button id="mic">🎤 Tap to talk</button>
-<textarea id="out" placeholder="Your words appear here. You can also type."></textarea>
-<button id="save">Save note</button>
-<div id="status"></div>
-<div id="stats"><div><b id="wpm">0</b><span>words/min speaking</span></div><div><b id="x">–</b><span>faster than typing (40 wpm)</span></div><div><b id="ums">0</b><span>"um"s removed</span></div></div>
+<p class="eyebrow">The 10-second speed test</p>
+<h1>How fast do you talk?</h1>
+<p class="sub">Tap the button and talk about anything for 10 seconds. You'll see your words per minute, and every "um" gets deleted as you go.</p>
+
+<button id="mic">🎤 Start talking</button>
+
+<div id="stats">
+  <div><b id="wpm">0</b><span>words / min</span></div>
+  <div><b id="x">–</b><span>vs typing (40 wpm)</span></div>
+  <div><b id="ums">0</b><span>"um"s deleted</span></div>
+</div>
+
+<div id="result">
+  <p class="big" id="resultText"></p>
+  <p>Think your friends talk faster? Send them the test.</p>
+  <div class="row">
+    <button class="btn primary" id="share">Challenge a friend</button>
+    <button class="btn" id="again">Try again</button>
+  </div>
+</div>
+
+<textarea id="out" placeholder="Your words show up here, already cleaned up. You can edit or type too."></textarea>
+<div class="row" style="margin-top:12px"><button class="btn" id="save">Save this note</button></div>
+<div id="status" role="status"></div>
 <div id="count"></div>
+
 <h2>Why talk instead of type</h2>
 <ul class="ben">
-<li><b>See your real speed.</b> Most people speak 3 to 4 times faster than they type. The meter shows yours.</li>
-<li><b>Clean text.</b> "Um", "uh" and repeated words are removed as you talk.</li>
-<li><b>Works on your phone.</b> Nothing to install. Open the link and tap the button.</li>
-<li><b>Keep your notes.</b> Save a note and it's stored in the database.</li>
+  <li><b>It's faster.</b> Most people talk 3 to 4 times faster than they type. The meter shows your number.</li>
+  <li><b>The text comes out clean.</b> "Um", "uh" and repeated words are removed while you talk.</li>
+  <li><b>Nothing to install.</b> It runs in your phone or laptop browser. Open the link and tap.</li>
 </ul>
-<p class="note">Speech is recognized by your browser's built-in speech engine.</p>
+<p class="note">Speech is recognized by your browser's built-in speech engine. Works best in Chrome and Safari.</p>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL = "PASTE_SUPABASE_URL";
 const SUPABASE_ANON_KEY = "PASTE_ANON_KEY";
 let db = null;
 try { db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { console.error(e); }
-const mic = document.getElementById("mic"), out = document.getElementById("out"),
-      status = document.getElementById("status"), countEl = document.getElementById("count");
+
+const $ = id => document.getElementById(id);
+const mic = $("mic"), out = $("out"), status = $("status");
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, listening = false, base = "", t0 = 0, spoken = 0;
 const FILLER = /\b(um+|uh+|erm|uhm)\b[,.]?\s*/gi;
-function clean(t){ let n=0; t=t.replace(FILLER,()=>{n++;return ""}).replace(/\b(\w+)( \1\b)+/gi,"$1"); return [t.replace(/\s+/g," ").trim(), n]; }
-function stats(raw){ const words=raw.trim().split(/\s+/).filter(Boolean).length, mins=(Date.now()-t0)/60000;
-  if(mins>0.05&&words){ const w=Math.round(words/mins); document.getElementById("wpm").textContent=w; document.getElementById("x").textContent=(w/40).toFixed(1)+"×"; } }
-if (!SR) { mic.disabled = true; mic.textContent = "Voice not supported here, type below"; }
-else {
+let rec = null, listening = false, base = "", t0 = 0, lastWpm = 0, timer = null;
+
+function clean(t) {
+  let n = 0;
+  t = t.replace(FILLER, () => { n++; return ""; }).replace(/\b(\w+)( \1\b)+/gi, "$1");
+  return [t.replace(/\s+/g, " ").trim(), n];
+}
+function updateStats(raw) {
+  const words = raw.trim().split(/\s+/).filter(Boolean).length;
+  const mins = (Date.now() - t0) / 60000;
+  if (mins > 0.05 && words) {
+    lastWpm = Math.round(words / mins);
+    $("wpm").textContent = lastWpm;
+    $("x").textContent = (lastWpm / 40).toFixed(1) + "×";
+  }
+}
+function showResult() {
+  if (!lastWpm) return;
+  $("resultText").textContent = "You talk at " + lastWpm + " wpm. That's " + (lastWpm / 40).toFixed(1) + "× faster than typing.";
+  $("result").style.display = "block";
+}
+function stopUi() {
+  listening = false; clearInterval(timer);
+  mic.classList.remove("on"); mic.textContent = "🎤 Start talking";
+  showResult();
+}
+
+if (!SR) {
+  mic.disabled = true;
+  mic.textContent = "Voice isn't supported in this browser. Try Chrome or Safari.";
+} else {
   rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = "en-US";
   rec.onresult = e => {
-    let finalText = "", interim = "";
-    for (let i = 0; i < e.results.length; i++) {
-      const t = e.results[i][0].transcript;
-      if (e.results[i].isFinal) finalText += t; else interim += t;
-    }
-    const raw = finalText + interim; const [c, n] = clean(raw);
-    document.getElementById("ums").textContent = n; stats(raw);
+    let raw = "";
+    for (let i = 0; i < e.results.length; i++) raw += e.results[i][0].transcript;
+    const [c, n] = clean(raw);
+    $("ums").textContent = n;
+    updateStats(raw);
     out.value = (base + " " + c).trim();
   };
-  rec.onend = () => { listening = false; mic.classList.remove("on"); mic.textContent = "🎤 Tap to talk"; };
-  rec.onerror = e => { status.textContent = "Mic error: " + e.error; };
+  rec.onend = stopUi;
+  rec.onerror = e => {
+    status.textContent = e.error === "not-allowed" ? "Allow microphone access to take the test." : "Mic error: " + e.error;
+  };
   mic.onclick = () => {
     if (listening) { rec.stop(); return; }
-    base = out.value; t0 = Date.now(); rec.start(); listening = true;
-    mic.classList.add("on"); mic.textContent = "● Listening… tap to stop";
+    base = out.value; t0 = Date.now(); lastWpm = 0;
+    $("result").style.display = "none"; status.textContent = "";
+    rec.start(); listening = true; mic.classList.add("on");
+    let left = 10;
+    mic.textContent = "● Listening… " + left + "s";
+    timer = setInterval(() => {
+      left--;
+      if (left <= 0) { rec.stop(); return; }
+      mic.textContent = "● Listening… " + left + "s";
+    }, 1000);
   };
 }
+
+$("again").onclick = () => { out.value = ""; mic.click(); };
+$("share").onclick = async () => {
+  const text = "I talk at " + lastWpm + " words per minute. Can you beat me?";
+  const url = location.href.split("#")[0];
+  try {
+    if (navigator.share) { await navigator.share({ title: "How fast do you talk?", text, url }); return; }
+    await navigator.clipboard.writeText(text + " " + url);
+    status.textContent = "Link copied. Send it to a friend.";
+  } catch (e) { /* share sheet closed */ }
+};
+
 async function refreshCount() {
   if (!db) return;
   const { count, error } = await db.from("notes").select("*", { count: "exact", head: true });
-  if (!error) countEl.textContent = count + " notes saved tonight";
+  if (!error && count) $("count").textContent = count + " notes saved so far";
 }
-document.getElementById("save").onclick = async () => {
+$("save").onclick = async () => {
   const text = out.value.trim();
   if (!text) { status.textContent = "Say or type something first."; return; }
   if (!db) { status.textContent = "Saving is offline right now."; return; }
