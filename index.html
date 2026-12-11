@@ -45,14 +45,14 @@
 <body>
 <p class="eyebrow">The 10-second speed test</p>
 <h1>How fast do you talk?</h1>
-<p class="sub">Tap the button and talk about anything for 10 seconds. You'll see your words per minute, and every "um" gets deleted as you go.</p>
+<p class="sub">Tap the button and talk about anything for 10 seconds. You'll see your words per minute and a clean transcript.</p>
 
 <button id="mic">🎤 Start talking</button>
 
 <div id="stats">
   <div><b id="wpm">0</b><span>words / min</span></div>
   <div><b id="x">–</b><span>vs typing (40 wpm)</span></div>
-  <div><b id="ums">0</b><span>"um"s deleted</span></div>
+  <div><b id="words">0</b><span>words spoken</span></div>
 </div>
 
 <div id="result">
@@ -72,7 +72,7 @@
 <h2>Why talk instead of type</h2>
 <ul class="ben">
   <li><b>It's faster.</b> Most people talk 3 to 4 times faster than they type. The meter shows your number.</li>
-  <li><b>The text comes out clean.</b> "Um", "uh" and repeated words are removed while you talk.</li>
+  <li><b>The text comes out clean.</b> Filler words like "um" and repeated words are removed.</li>
   <li><b>Nothing to install.</b> It runs in your phone or laptop browser. Open the link and tap.</li>
 </ul>
 <p class="note">Speech is recognized by your browser's built-in speech engine. Works best in Chrome and Safari.</p>
@@ -88,31 +88,35 @@ const $ = id => document.getElementById(id);
 const mic = $("mic"), out = $("out"), status = $("status");
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const FILLER = /\b(um+|uh+|erm|uhm)\b[,.]?\s*/gi;
-let rec = null, listening = false, base = "", t0 = 0, lastWpm = 0, timer = null;
+const TEST_MS = 10000;
+let rec = null, testing = false, stopRequested = false, deadline = 0, timer = null;
+let base = "", committed = "", sessionText = "", firstAt = 0, lastAt = 0, lastWpm = 0;
 
 function clean(t) {
-  let n = 0;
-  t = t.replace(FILLER, () => { n++; return ""; }).replace(/\b(\w+)( \1\b)+/gi, "$1");
-  return [t.replace(/\s+/g, " ").trim(), n];
+  return t.replace(FILLER, "").replace(/\b(\w+)( \1\b)+/gi, "$1").replace(/\s+/g, " ").trim();
 }
-function updateStats(raw) {
-  const words = raw.trim().split(/\s+/).filter(Boolean).length;
-  const mins = (Date.now() - t0) / 60000;
-  if (mins > 0.05 && words) {
-    lastWpm = Math.round(words / mins);
+function render() {
+  const c = clean(committed + " " + sessionText);
+  out.value = (base + " " + c).trim();
+  const words = c ? c.split(" ").length : 0;
+  $("words").textContent = words;
+  if (firstAt && words) {
+    // time from first recognized word to last, plus recognizer lag; never under 2s
+    const secs = Math.max((lastAt - firstAt) / 1000 + 0.8, 2);
+    lastWpm = Math.round(words / secs * 60);
     $("wpm").textContent = lastWpm;
     $("x").textContent = (lastWpm / 40).toFixed(1) + "×";
   }
 }
 function showResult() {
-  if (!lastWpm) return;
   $("resultText").textContent = "You talk at " + lastWpm + " wpm. That's " + (lastWpm / 40).toFixed(1) + "× faster than typing.";
   $("result").style.display = "block";
 }
-function stopUi() {
-  listening = false; clearInterval(timer);
+function finish() {
+  testing = false; clearInterval(timer);
   mic.classList.remove("on"); mic.textContent = "🎤 Start talking";
-  showResult();
+  if (lastWpm) showResult();
+  else if (!status.textContent) status.textContent = "Didn't catch that. Tap and try again, a little louder.";
 }
 
 if (!SR) {
@@ -121,29 +125,43 @@ if (!SR) {
 } else {
   rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = "en-US";
   rec.onresult = e => {
-    let raw = "";
-    for (let i = 0; i < e.results.length; i++) raw += e.results[i][0].transcript;
-    const [c, n] = clean(raw);
-    $("ums").textContent = n;
-    updateStats(raw);
-    out.value = (base + " " + c).trim();
+    const now = Date.now();
+    if (!firstAt) firstAt = now;
+    lastAt = now;
+    let s = "";
+    for (let i = 0; i < e.results.length; i++) s += e.results[i][0].transcript + " ";
+    sessionText = s;
+    render();
   };
-  rec.onend = stopUi;
+  // Browsers end a session after a pause (and Android/iOS ignore "continuous"),
+  // so keep restarting until the 10 seconds are up.
+  rec.onend = () => {
+    committed = (committed + " " + sessionText).trim(); sessionText = "";
+    if (testing && !stopRequested && Date.now() < deadline - 300) {
+      setTimeout(() => { try { rec.start(); } catch (err) { finish(); } }, 60);
+    } else finish();
+  };
   rec.onerror = e => {
-    status.textContent = e.error === "not-allowed" ? "Allow microphone access to take the test." : "Mic error: " + e.error;
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      stopRequested = true; status.textContent = "Allow microphone access to take the test.";
+    } else if (e.error !== "no-speech" && e.error !== "aborted") {
+      status.textContent = "Mic problem (" + e.error + "). Tap to try again.";
+    }
   };
   mic.onclick = () => {
-    if (listening) { rec.stop(); return; }
-    base = out.value; t0 = Date.now(); lastWpm = 0;
+    if (testing) { stopRequested = true; rec.stop(); return; }
+    base = out.value; committed = ""; sessionText = ""; firstAt = 0; lastAt = 0; lastWpm = 0;
+    $("wpm").textContent = "0"; $("x").textContent = "–"; $("words").textContent = "0";
     $("result").style.display = "none"; status.textContent = "";
-    rec.start(); listening = true; mic.classList.add("on");
-    let left = 10;
-    mic.textContent = "● Listening… " + left + "s";
-    timer = setInterval(() => {
-      left--;
-      if (left <= 0) { rec.stop(); return; }
+    testing = true; stopRequested = false; deadline = Date.now() + TEST_MS;
+    try { rec.start(); } catch (err) {}
+    mic.classList.add("on");
+    const tick = () => {
+      const left = Math.ceil((deadline - Date.now()) / 1000);
+      if (left <= 0) { stopRequested = true; clearInterval(timer); rec.stop(); mic.textContent = "Finishing…"; return; }
       mic.textContent = "● Listening… " + left + "s";
-    }, 1000);
+    };
+    tick(); timer = setInterval(tick, 250);
   };
 }
 
